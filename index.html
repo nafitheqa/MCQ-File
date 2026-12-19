@@ -237,6 +237,7 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:#fff;bo
 details.adbox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px 18px;margin-bottom:14px;box-shadow:var(--sh)}
 details.adbox>summary{font-weight:700;font-size:15.5px;padding:14px 0;margin:0;color:var(--navy)}
 details.adbox .card{box-shadow:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:16px 0;margin:0}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .18em;line-height:1.2;font-size:.92em}.fr>span{padding:0 .25em}.fr>span:first-child{border-bottom:1.5px solid currentColor}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -270,6 +271,11 @@ document.documentElement.style.setProperty('--z',Z);
 function save(){chips();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Save করা যায়নি (storage ভর্তি বা বন্ধ)')}}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ভগ্নাংশ: 1/x, (x+1)/(x-1) ইত্যাদি সুন্দর করে উপর-নিচ করে দেখায় (Sheet-এর লেখা বদলায় না) */
+const mx=(s,q)=>{if(q&&/english|ইংরেজি/i.test(q.cat||''))return esc(s);
+ const D='[0-9\\u09E6-\\u09EF]',A=`(?:${D}+(?:\\.${D}+)?[a-zA-Z]?[²³]?|[a-zA-Z][²³]?)`,T=`(?:\\(([^()\\/]{1,30})\\)|(${A}))`;
+ const re=new RegExp(`(?<![\\/\\w\\u0980-\\u09FF²³])${T}\\/${T}(?![\\/\\w\\u0980-\\u09FF²³])`,'g');
+ return esc(s).replace(re,(m,g1,a1,g2,a2)=>`<span class="fr"><span>${g1||a1}</span><span>${g2||a2}</span></span>`)};
 function C(msg,yes,label){const o=document.createElement('div');o.className='mdl';o.innerHTML=`<div class="mbox"><p>${esc(msg)}</p><div class="row sp"><button class="btn sec" data-n>Cancel · বাতিল</button><button class="btn" data-y>${esc(label||'OK · ঠিক আছে')}</button></div></div>`;document.body.appendChild(o);o.querySelector('[data-n]').onclick=()=>o.remove();o.querySelector('[data-y]').onclick=()=>{o.remove();yes()};o.onclick=e=>{if(e.target===o)o.remove()}}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -353,15 +359,15 @@ function quick(m){const ex=m==='exam';setupSel={cats:new Set(Object.keys(cats())
 function qItem(q){
   if(q.id===editId)return editForm(q);
   return`<div class="qi"><div class="row sp"><span><span class="pill">${esc(q.cat)}</span>${q.auto?'<span class="mute"> auto</span>':''}</span><span class="adm"><button class="iconbtn" style="color:var(--blue)" onclick="editQ('${q.id}')">সম্পাদনা</button><button class="iconbtn" onclick="delQ('${q.id}')">মুছুন</button></span></div>
-  <div class="t">${esc(q.q)}</div>${q.opts.map((o,i)=>`<div class="o ${i===q.ans?'k':''}">${L[i]}. ${esc(o)}${i===q.ans?' ✓':''}</div>`).join('')}
-  ${q.exp?`<details><summary>${/গণিত|math/i.test(q.cat)?'সমাধান দেখুন':'ব্যাখ্যা'}</summary><div class="exp">${esc(q.exp)}</div></details>`:''}</div>`}
+  <div class="t">${mx(q.q,q)}</div>${q.opts.map((o,i)=>`<div class="o ${i===q.ans?'k':''}">${L[i]}. ${mx(o,q)}${i===q.ans?' ✓':''}</div>`).join('')}
+  ${q.exp?`<details><summary>${/গণিত|math/i.test(q.cat)?'সমাধান দেখুন':'ব্যাখ্যা'}</summary><div class="exp">${mx(q.exp,q)}</div></details>`:''}</div>`}
 function editForm(q){
   return`<div class="qi"><span class="pill">সম্পাদনা</span>
   <label>Category</label><input type="text" id="ec" list="cl2" value="${esc(q.cat)}"><datalist id="cl2">${Object.keys(cats()).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-  <label>Que</label><textarea id="eq" style="min-height:76px">${esc(q.q)}</textarea>
+  <label>Que</label><textarea id="eq" style="min-height:76px">${mx(q.q,q)}</textarea>
   <label>Options <span class="mute">(প্রতি লাইনে একটি)</span></label><textarea id="eo" style="min-height:110px">${esc(q.opts.join('\n'))}</textarea>
   <label>Ans</label><select id="ea">${[...'ABCDEF'].map((x,i)=>`<option ${i===q.ans?'selected':''}>${x}</option>`).join('')}</select>
-  <label>Definition</label><textarea id="ed" style="min-height:76px">${esc(q.exp||'')}</textarea>
+  <label>Definition</label><textarea id="ed" style="min-height:76px">${mx(q.exp||'',q)}</textarea>
   ${(q.src==='sheet'&&!db.sync.script)?'<div class="msg wr">এই প্রশ্ন Sheet থেকে এসেছে, কিন্তু Sheet-এ লেখার setup নেই। বদলটা শুধু web-এ থাকবে, পরের sync-এ ফিরে যেতে পারে।</div>':''}
   <div class="row" style="margin-top:10px"><button class="btn" onclick="saveEdit('${q.id}')">Save</button><button class="btn sec" onclick="editId=null;vLib()">বাতিল</button></div><div id="em2"></div></div>`}
 function editQ(id){editId=id;vLib()}
@@ -768,10 +774,10 @@ function vRun(){
   $('#app').innerHTML=`<div class="card">
   <div class="row sp"><span class="pill">${esc(q.cat)}</span>${S.exam?`<span>বাকি <span class="timer" id="tm">${fmt(left())}</span></span>`:''}<span class="mute">${S.i+1} / ${S.qs.length}</span></div>
   <div class="bar"><i style="width:${(S.i+1)/S.qs.length*100}%"></i></div>
-  <div class="qtext">${esc(q.q)}</div>
-  ${q.opts.map((o,i)=>{let c='';if(reveal){if(i===q.ans)c='ok';else if(i===p)c='bad'}else if(i===p)c='sel';return`<button class="opt ${c}" ${reveal?'disabled':''} onclick="pick(${i})"><span class="b">${L[i]}</span><span>${esc(o)}</span></button>`}).join('')}
+  <div class="qtext">${mx(q.q,q)}</div>
+  ${q.opts.map((o,i)=>{let c='';if(reveal){if(i===q.ans)c='ok';else if(i===p)c='bad'}else if(i===p)c='sel';return`<button class="opt ${c}" ${reveal?'disabled':''} onclick="pick(${i})"><span class="b">${L[i]}</span><span>${mx(o,q)}</span></button>`}).join('')}
   ${reveal?`<div class="msg ${p===q.ans?'ok':'er'}">${p===q.ans?'Correct · সঠিক ✓':`Incorrect · ভুল — সঠিক উত্তর ${L[q.ans]}`}</div>`:''}
-  ${(reveal&&q.exp)?`<div class="row" style="margin-top:8px"><button class="btn sec" onclick="S.showExp=!S.showExp;vRun()">${S.showExp?'Hide · ব্যাখ্যা লুকান':'Show explanation · ব্যাখ্যা দেখুন'}</button></div>${S.showExp?`<div class="exp">${esc(q.exp)}</div>`:''}`:''}
+  ${(reveal&&q.exp)?`<div class="row" style="margin-top:8px"><button class="btn sec" onclick="S.showExp=!S.showExp;vRun()">${S.showExp?'Hide · ব্যাখ্যা লুকান':'Show explanation · ব্যাখ্যা দেখুন'}</button></div>${S.showExp?`<div class="exp">${mx(q.exp,q)}</div>`:''}`:''}
   ${S.exam&&p>=0?`<div class="row" style="margin-top:6px"><button class="iconbtn" style="color:var(--mute)" onclick="pick(-1)">উত্তর মুছুন</button></div>`:''}
   <div class="kb"><kbd>A</kbd>–<kbd>${L[q.opts.length-1]}</kbd> উত্তর বাছুন &nbsp; <kbd>←</kbd> <kbd>→</kbd> আগের / পরের</div>
   <div class="row sp acts" style="margin-top:14px"><button class="btn sec" ${S.i===0?'disabled':''} onclick="nav(-1)">← Previous · আগের</button>
@@ -799,8 +805,8 @@ function vResult(){
   <h3>Category অনুযায়ী</h3>${Object.entries(S.cm).map(([k,[a,b]])=>`<div class="row sp qi"><span>${esc(k)}</span><b>${a}/${b}</b></div>`).join('')}
   <div class="row" style="margin-top:12px"><button class="btn" onclick="retryWrong()" ${S.w+S.s?'':'disabled'}>Retry missed · ভুল ও বাদ প্রশ্ন আবার</button><button class="btn sec" onclick="S=null;render()">New session · নতুন পরীক্ষা</button></div></div>
   <div class="card"><h2>প্রশ্ন ধরে ধরে দেখুন</h2>${S.qs.map((q,i)=>{const p=S.pick[i],ok=p===q.ans;return`<div class="qi"><div class="row sp"><span class="pill">${esc(q.cat)}</span><b style="color:var(--${p<0?'warn':ok?'ok':'bad'})">${p<0?'বাদ':ok?'সঠিক':'ভুল'}</b></div>
-  <div class="t">${i+1}. ${esc(q.q)}</div>${q.opts.map((o,j)=>`<div class="o ${j===q.ans?'k':''}" style="${j===p&&!ok?'color:var(--bad);font-weight:600':''}">${L[j]}. ${esc(o)}${j===q.ans?' ✓':''}${j===p&&!ok?' (আপনার উত্তর)':''}</div>`).join('')}
-  ${q.exp?`<details><summary>${/গণিত|math/i.test(q.cat)?'সমাধান দেখুন':'ব্যাখ্যা'}</summary><div class="exp">${esc(q.exp)}</div></details>`:''}</div>`}).join('')}</div>`;
+  <div class="t">${i+1}. ${mx(q.q,q)}</div>${q.opts.map((o,j)=>`<div class="o ${j===q.ans?'k':''}" style="${j===p&&!ok?'color:var(--bad);font-weight:600':''}">${L[j]}. ${mx(o,q)}${j===q.ans?' ✓':''}${j===p&&!ok?' (আপনার উত্তর)':''}</div>`).join('')}
+  ${q.exp?`<details><summary>${/গণিত|math/i.test(q.cat)?'সমাধান দেখুন':'ব্যাখ্যা'}</summary><div class="exp">${mx(q.exp,q)}</div></details>`:''}</div>`}).join('')}</div>`;
 }
 function retryWrong(){const r=S.qs.filter((q,i)=>S.pick[i]!==q.ans);const wasExam=S.exam;S=null;setupSel=setupSel||{};const keep=setupSel.mode;setupSel.mode='practice';startExam(r);setupSel.mode=keep}
 
@@ -826,7 +832,7 @@ function drawGuide(){
   const o=document.getElementById('gb'),c=cats(),names=Object.keys(c).sort((a,b)=>a.localeCompare(b,'bn'));
   if(gb.cat&&!c[gb.cat])gb.cat='';const use=gb.cat?[gb.cat]:names;let total=0;
   const lists=use.map(n=>[n,db.questions.filter(q=>q.cat===n)]);
-  const body=lists.map(([n,l])=>{total+=l.length;return`<section class="gbs"><h2>${esc(n)} <small>${l.length}টি প্রশ্ন</small></h2><div class="gql">${l.map((q,i)=>`<div class="gq"><div class="gqt">${i+1}. ${esc(q.q)}</div>${q.opts.map((x,j)=>{const k=!gb.key&&j===q.ans;return`<div class="gqo ${k?'k':''}">${L[j]}. ${esc(x)}${k?' ✓':''}</div>`}).join('')}${(!gb.key&&gb.exp&&q.exp)?`<div class="gqe">${esc(q.exp)}</div>`:''}</div>`).join('')}</div></section>`}).join('');
+  const body=lists.map(([n,l])=>{total+=l.length;return`<section class="gbs"><h2>${esc(n)} <small>${l.length}টি প্রশ্ন</small></h2><div class="gql">${l.map((q,i)=>`<div class="gq"><div class="gqt">${i+1}. ${mx(q.q,q)}</div>${q.opts.map((x,j)=>{const k=!gb.key&&j===q.ans;return`<div class="gqo ${k?'k':''}">${L[j]}. ${mx(x,q)}${k?' ✓':''}</div>`}).join('')}${(!gb.key&&gb.exp&&q.exp)?`<div class="gqe">${mx(q.exp,q)}</div>`:''}</div>`).join('')}</div></section>`}).join('');
   const key=gb.key?`<section class="gbs"><h2>Answer Key · উত্তরমালা</h2>${lists.map(([n,l])=>`<h3>${esc(n)}</h3><div class="gk">${l.map((q,i)=>`<span><b>${i+1}</b> ${L[q.ans]}</span>`).join('')}</div>`).join('')}</section>`:'';
   const cov=`<div class="gcov"><h1>MCQ Guide Book</h1><p>প্রশ্ন ও উত্তর সংকলন</p><p>${gb.cat?esc(gb.cat):'সব বিষয়'} · ${total}টি প্রশ্ন</p><p>${new Date().toLocaleDateString('bn-BD')}</p><span class="gm">${gb.key?'Practice Sheet + Answer Key':'Study Guide (answers marked)'}</span><p style="margin-top:30px">by QA Nafi</p></div>`;
   o.innerHTML=`<div class="gbbar"><button class="btn" onclick="printGuide()">Save as PDF · PDF সংরক্ষণ</button><button class="btn sec" onclick="closeGuide()">Close · বন্ধ</button><select onchange="gb.cat=this.value;drawGuide()"><option value="">সব category</option>${names.map(n=>`<option value="${esc(n)}" ${n===gb.cat?'selected':''}>${esc(n)} (${c[n]})</option>`).join('')}</select><label><input type="checkbox" ${gb.key?'checked':''} onchange="gb.key=this.checked;drawGuide()">Answer key শেষে (অনুশীলন-শিট)</label>${gb.key?'':`<label><input type="checkbox" ${gb.exp?'checked':''} onchange="gb.exp=this.checked;drawGuide()">ব্যাখ্যা সহ</label>`}</div><div class="gbpage">${cov}${body}${key}</div>`;
