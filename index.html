@@ -242,13 +242,13 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:#fff;bo
   <div class="fzbar"><span>Text size · লেখার মাপ</span><button onclick="fz(-.1)" aria-label="Smaller">A−</button><b id="zv">100%</b><button onclick="fz(.1)" aria-label="Bigger">A+</button><button onclick="fz(0,1)">Reset</button></div>
   </aside>
   <main id="app"></main>
-  <footer>Built by QA Nafi · Data stays in this browser — back up often · data শুধু এই browser-এ save থাকে, তাই মাঝে মাঝে Backup নিন</footer>
+  <footer>Built by QA Nafi · Questions sync from the shared Google Sheet · নতুন প্রশ্ন ও আপডেট সবার কাছে স্বয়ংক্রিয়ভাবে আসবে</footer>
 </div>
 <div id="toast"></div>
 
 <script>
 const KEY='qa_mcq_v1', L='ABCDEF';
-const PUBLIC_SHEET=''; /* এখানে Sheet-এর CSV link বসালে সব visitor সেই Sheet থেকে প্রশ্ন পাবে */
+const PUBLIC_SHEET='https://docs.google.com/spreadsheets/d/e/2PACX-1vT6tix4fIfAIoTL-0al1d0bU2v0nwnEMdaAs1hrBKF9OJJqSkIYicoiKRNjGDIwTqRR-8VRoSbh5xjk/pubhtml'; /* Shared public question bank; converted to CSV by normUrl() */
 let db=load(), tab='lib', S=null, timerId=null, libCat='', libQ='', lastMsg=null, setupSel=null, lastCat='', editId=null;
 
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.questions))return{questions:d.questions,history:d.history||[],sync:Object.assign({url:'',mirror:true,last:0,msg:'',script:'',token:'',queue:[],pushErr:'',holdUntil:0},d.sync||{})}}catch(e){}return{questions:[],history:[],sync:{url:'',mirror:true,last:0,msg:'',script:'',token:'',queue:[],pushErr:'',holdUntil:0}}}
@@ -269,7 +269,7 @@ function dedupe(){const seen=new Map(),out=[];let n=0;db.questions.forEach(q=>{c
 
 /* ---------- Admin gate (এই browser-এর interface lock; server-grade security নয়) ---------- */
 let isAdm=false;try{isAdm=sessionStorage.getItem('qa_adm_in')==='1'}catch(e){}
-if(!db.sync.url&&PUBLIC_SHEET)db.sync.url=PUBLIC_SHEET;
+if(PUBLIC_SHEET)db.sync.url=PUBLIC_SHEET; // Published central Sheet is authoritative for every visitor
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bcs|'+t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function admIn(){isAdm=true;try{sessionStorage.setItem('qa_adm_in','1')}catch(e){}render()}
 function admOut(){isAdm=false;try{sessionStorage.removeItem('qa_adm_in')}catch(e){}tab='lib';render()}
@@ -826,6 +826,9 @@ document.addEventListener('keydown',e=>{
 dedupe();fz(0);render();
 if(db.sync.url)syncNow(true);else if(db.sync.queue.length)flush();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db.sync.url&&Date.now()-db.sync.last>300000)syncNow(true)});
+/* Keep an already-open page refreshed too; fetch the published Sheet at most every 5 minutes. */
+setInterval(()=>{if(!document.hidden&&db.sync.url&&Date.now()-db.sync.last>300000)syncNow(true)},60000);
 </script>
 </body>
 </html>
+
