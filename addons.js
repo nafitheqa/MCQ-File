@@ -1,6 +1,6 @@
 /* ===== addons.js — ভিজিটর অ্যাকাউন্ট (রেজিস্টার / লগইন / ফলাফল জমা) ===== */
 (function(){'use strict';
-const USER_API='https://script.google.com/macros/s/AKfycbxdBkjQZplCwniSvGjgPu3B_sGnA8knKr2qYmE2LrKJLinf7YsHP9KS_5Yxq_yCBlG6/exec';   /* ← এখানে Apps Script Web app URL (…/exec) বসান */
+const USER_API='https://script.google.com/macros/s/AKfycbwqVrsFQgtYz3R3QTBtLKxM75YAygMtQxJWpnkAvFg-wCklc2ECewbF7d4hXLUtT64Y/exec';   /* ← এখানে Apps Script Web app URL (…/exec) বসান */
 const K='bcs_user';
 const ld=()=>{try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}};
 const sv=u=>{try{u?localStorage.setItem(K,JSON.stringify(u)):localStorage.removeItem(K)}catch(e){}};
