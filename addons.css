@@ -13,3 +13,10 @@
 
 .lg{border-top:1px solid var(--line);padding:8px 0}.lg>summary{cursor:pointer;list-style:none;line-height:1.6}
 
+.star{border:0;background:none;font-size:20px;cursor:pointer;padding:0 4px;line-height:1;margin-left:auto}
+.pill[data-h]{background:hsl(var(--ph) 75% 92%);color:hsl(var(--ph) 60% 24%);border-color:hsl(var(--ph) 55% 80%)}
+body.dark{--bg:#0e1a15;--card:#15251e;--ink:#e6eeea;--mute:#9bb0a6;--line:#27403a;--blue:#3ecf9b;--blue-bg:#17372d;--gold-bg:#3a3014;--ok-bg:#133a28;--bad-bg:#40201b;--warn:#f0c46c;--warn-bg:#3a3014;--sh:0 1px 2px rgba(0,0,0,.4),0 10px 26px rgba(0,0,0,.35);color-scheme:dark}
+body.dark .opt,body.dark .mode,body.dark .btn.sec,body.dark input[type=text],body.dark input[type=number],body.dark input[type=password],body.dark select,body.dark textarea,body.dark .tile,body.dark details.adbox,body.dark nav.tabs,body.dark .fzbar,body.dark .modal,body.dark .mbox{background:var(--card)!important;color:var(--ink)}
+body.dark .pill[data-h]{background:hsl(var(--ph) 35% 22%);color:hsl(var(--ph) 75% 82%);border-color:hsl(var(--ph) 30% 34%)}
+body.dark .btn.sec{color:var(--blue)}body.dark .tile.bad b{color:#ff9f93}
+body.dark .fzbar button,body.dark .iconbtn,body.dark .btn.sec:hover{background:var(--card)!important;color:var(--ink);border-color:var(--line)}
