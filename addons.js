@@ -17,14 +17,14 @@ function form(box,mode,close){const reg=mode==='register',q=s=>box.querySelector
   box.innerHTML=`<h2>${reg?'নতুন অ্যাকাউন্ট':'লগইন'}</h2>${reg?'<label>আপনার নাম</label><input type="text" id="ux_n">':''}<label>Username (ইংরেজি ছোট হাতের, ৩+ অক্ষর)</label><input type="text" id="ux_u" autocapitalize="none" autocomplete="username"><label>Password (৬+ অক্ষর)</label><input type="password" id="ux_p" autocomplete="${reg?'new-password':'current-password'}">${reg?'<p class="mute" style="font-size:12.5px;margin:10px 0 0;line-height:1.6">🔒 আপনার নাম, username ও পরীক্ষার ফলাফল শুধু আপনার অ্যাকাউন্টের জন্য সংরক্ষিত হয়। আসল password জমা থাকে না, শুধু তার সুরক্ষিত রূপ (hash)। তথ্য মুছতে চাইলে অ্যাডমিনকে জানান।</p>':''}<p id="ux_e" style="color:#b42318;min-height:20px;margin:8px 0"></p><div class="row"><button class="btn" id="ux_go">${reg?'অ্যাকাউন্ট খুলুন':'লগইন'}</button><button class="btn sec" id="ux_sw">${reg?'আগে থেকেই আছে? লগইন':'নতুন অ্যাকাউন্ট'}</button></div>`;
   q('#ux_sw').onclick=()=>form(box,reg?'login':'register',close);
   q('#ux_go').onclick=async()=>{const u=q('#ux_u').value.trim().toLowerCase(),p=q('#ux_p').value,n=reg?q('#ux_n').value.trim():'';q('#ux_e').textContent='';
-    try{const r=await api({act:reg?'register':'login',u,p,n});if(!r.ok)throw new Error(r.error);sv({u,t:r.token,n:r.name});close();refresh();toast('স্বাগতম, '+r.name)}catch(e){q('#ux_e').textContent=String(e.message||e)}}}
+    try{const r=await api({act:reg?'register':'login',u,p,n});if(!r.ok)throw new Error(r.error);sv({u,t:r.token,n:r.name});close();refresh();try{render()}catch(x){}toast('স্বাগতম, '+r.name)}catch(e){q('#ux_e').textContent=String(e.message||e)}}}
 async function mine(box,me,close){
   box.innerHTML=`<h2>${esc(me.n)}<span class="bn">@${esc(me.u)}</span></h2><h3>আমার সাম্প্রতিক ফলাফল</h3><div id="ux_l" class="mute">লোড হচ্ছে…</div><div class="row" style="margin-top:12px"><button class="btn sec" id="ux_pw">Password বদলান</button><button class="btn sec" id="ux_lo">লগআউট</button><button class="btn" id="ux_cl">বন্ধ করুন</button></div>`;
   box.querySelector('#ux_pw').onclick=async()=>{const p=prompt('নতুন password (৬+ অক্ষর):');if(!p)return;try{const r=await api({act:'chpw',u:me.u,t:me.t,p});if(!r.ok)throw new Error(r.error);toast('Password বদলেছে')}catch(e){toast(String(e.message||e))}};
-  box.querySelector('#ux_cl').onclick=close;box.querySelector('#ux_lo').onclick=()=>{sv(null);close();refresh()};
+  box.querySelector('#ux_cl').onclick=close;box.querySelector('#ux_lo').onclick=()=>{sv(null);close();refresh();try{render()}catch(x){}};
   try{const r=await api({act:'mine',u:me.u,t:me.t});if(!r.ok)throw new Error(r.error);
     box.querySelector('#ux_l').innerHTML=r.rows.length?r.rows.reverse().map(x=>`<div class="row sp qi"><span>${esc(String(x.d).slice(0,10))} · ${esc(x.c)}</span><b>${+x.s}/${+x.t}</b></div>`).join(''):'এখনো কোনো ফলাফল জমা নেই। একটা পরীক্ষা দিন!'}
-  catch(e){if(/লগইন/.test(e.message)){sv(null);close();refresh()}else box.querySelector('#ux_l').textContent=String(e.message||e)}}
+  catch(e){if(/লগইন/.test(e.message)){sv(null);close();refresh();try{render()}catch(x){}}else box.querySelector('#ux_l').textContent=String(e.message||e)}}
 /* পরীক্ষা শেষ হলে লগইন থাকলে ফলাফল নিজে থেকে জমা */
 if(typeof finish==='function'){const f=finish;window.finish=function(){const r=f.apply(this,arguments);
   try{const me=ld(),h=db.history[0];if(me&&USER_API&&S&&S.done&&h)api({act:'save',u:me.u,t:me.t,c:Object.keys(S.cm).join(', '),s:+(+h.score).toFixed(2),tt:h.total,pct:h.total?Math.round(h.c/h.total*100):0}).catch(()=>{})}catch(e){}return r}}
@@ -99,7 +99,8 @@ if(typeof vHist==='function'){
   const _vh=vHist;
   window.vHist=async function(){
     const me=ld();
-    if(!me||!USER_API){_vh();return}
+    if(!USER_API){_vh();return}
+    if(!me){$('#app').innerHTML=`<div class="card gate"><div class="lock">🔒</div><h2 style="margin:0">ইতিহাস দেখতে লগইন করুন</h2><p class="mute">আপনার পরীক্ষার ফলাফল শুধু লগইন করলেই দেখা যাবে।</p><button class="btn" style="width:100%" id="hl">লগইন / নতুন অ্যাকাউন্ট</button></div>`;document.getElementById('hl').onclick=open;return}
     $('#app').innerHTML=`<div class="card"><h2>${esc(me.n)}-এর পরীক্ষার ইতিহাস<span class="bn">@${esc(me.u)} · প্রাইভেট Sheet থেকে লোড হচ্ছে...</span></h2><p class="mute">লোড হচ্ছে…</p></div>`;
     try{
       const r=await api({act:'mine',u:me.u,t:me.t});
@@ -108,7 +109,7 @@ if(typeof vHist==='function'){
       $('#app').innerHTML=`<div class="card"><div class="row sp"><h2 style="margin:0">${esc(me.n)}-এর ফলাফল<span class="bn">মোট ${rows.length}টি পরীক্ষা (সর্বশেষ আগে)</span></h2><button class="btn sec" onclick="vHist()">রিফ্রেশ</button></div>`+
       (rows.length?rows.map(x=>`<div class="qi"><div class="row sp"><b>${+x.s} / ${+x.t}</b><span class="pill">${x.p!=null?x.p+'%':'Exam'}</span></div><div class="mute">${esc(String(x.d).slice(0,10))} · ${esc(x.c||'সব বিষয়')}</div></div>`).join(''):'<p class="mute" style="margin-top:12px">এখনো কোনো পরীক্ষার ফলাফল জমা হয়নি।</p>')+`</div>`;
     }catch(e){
-      if(/লগইন/.test(String(e.message))){sv(null);refresh();_vh()}
+      if(/লগইন/.test(String(e.message))){sv(null);refresh();vHist()}
       else{$('#app').innerHTML=`<div class="card"><div class="msg er">ডেটা আনা যায়নি: ${esc(e.message||e)}</div></div>`}
     }
   };
