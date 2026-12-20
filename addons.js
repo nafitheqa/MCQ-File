@@ -94,5 +94,24 @@ if(USER_API){const f0=window.fetch.bind(window);
 {const sn=window.syncNow;if(typeof sn==='function')window.syncNow=function(){if(LIVE&&db.sync)db.sync.holdUntil=0;return sn.apply(this,arguments)}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db.sync.url&&Date.now()-db.sync.last>45000)syncNow(true)});
 setInterval(()=>{if(!document.hidden&&db.sync.url&&Date.now()-db.sync.last>110000)syncNow(true)},30000);
-try{refresh()}catch(e){console.warn('addons.js',e)}
+/* ===== লগইন থাকলে মূল History ট্যাবেও প্রাইভেট Sheet-এর ফলাফল দেখানো ===== */
+if(typeof vHist==='function'){
+  const _vh=vHist;
+  window.vHist=async function(){
+    const me=ld();
+    if(!me||!USER_API){_vh();return}
+    $('#app').innerHTML=`<div class="card"><h2>${esc(me.n)}-এর পরীক্ষার ইতিহাস<span class="bn">@${esc(me.u)} · প্রাইভেট Sheet থেকে লোড হচ্ছে...</span></h2><p class="mute">লোড হচ্ছে…</p></div>`;
+    try{
+      const r=await api({act:'mine',u:me.u,t:me.t});
+      if(!r.ok)throw new Error(r.error);
+      const rows=(r.rows||[]).slice().reverse();
+      $('#app').innerHTML=`<div class="card"><div class="row sp"><h2 style="margin:0">${esc(me.n)}-এর ফলাফল<span class="bn">মোট ${rows.length}টি পরীক্ষা (সর্বশেষ আগে)</span></h2><button class="btn sec" onclick="vHist()">রিফ্রেশ</button></div>`+
+      (rows.length?rows.map(x=>`<div class="qi"><div class="row sp"><b>${+x.s} / ${+x.t}</b><span class="pill">${x.p!=null?x.p+'%':'Exam'}</span></div><div class="mute">${esc(String(x.d).slice(0,10))} · ${esc(x.c||'সব বিষয়')}</div></div>`).join(''):'<p class="mute" style="margin-top:12px">এখনো কোনো পরীক্ষার ফলাফল জমা হয়নি।</p>')+`</div>`;
+    }catch(e){
+      if(/লগইন/.test(String(e.message))){sv(null);refresh();_vh()}
+      else{$('#app').innerHTML=`<div class="card"><div class="msg er">ডেটা আনা যায়নি: ${esc(e.message||e)}</div></div>`}
+    }
+  };
+}
+            try{refresh()}catch(e){console.warn('addons.js',e)}
 })();
