@@ -17,11 +17,11 @@ function form(box,mode,close){const reg=mode==='register',q=s=>box.querySelector
   box.innerHTML=`<h2>${reg?'নতুন অ্যাকাউন্ট':'লগইন'}</h2>${reg?'<label>আপনার নাম</label><input type="text" id="ux_n">':''}<label>Username (ইংরেজি ছোট হাতের, ৩+ অক্ষর)</label><input type="text" id="ux_u" autocapitalize="none" autocomplete="username"><label>Password (৬+ অক্ষর)</label><input type="password" id="ux_p" autocomplete="${reg?'new-password':'current-password'}">${reg?'<p class="mute" style="font-size:12.5px;margin:10px 0 0;line-height:1.6">🔒 আপনার নাম, username ও পরীক্ষার ফলাফল শুধু আপনার অ্যাকাউন্টের জন্য সংরক্ষিত হয়। আসল password জমা থাকে না, শুধু তার সুরক্ষিত রূপ (hash)। তথ্য মুছতে চাইলে অ্যাডমিনকে জানান।</p>':''}<p id="ux_e" style="color:#b42318;min-height:20px;margin:8px 0"></p><div class="row"><button class="btn" id="ux_go">${reg?'অ্যাকাউন্ট খুলুন':'লগইন'}</button><button class="btn sec" id="ux_sw">${reg?'আগে থেকেই আছে? লগইন':'নতুন অ্যাকাউন্ট'}</button></div>`;
   q('#ux_sw').onclick=()=>form(box,reg?'login':'register',close);
   q('#ux_go').onclick=async()=>{const u=q('#ux_u').value.trim().toLowerCase(),p=q('#ux_p').value,n=reg?q('#ux_n').value.trim():'';q('#ux_e').textContent='';
-    try{const r=await api({act:reg?'register':'login',u,p,n});if(!r.ok)throw new Error(r.error);sv({u,t:r.token,n:r.name});close();refresh();try{render()}catch(x){}toast('স্বাগতম, '+r.name)}catch(e){q('#ux_e').textContent=String(e.message||e)}}}
+    try{const r=await api({act:reg?'register':'login',u,p,n});if(!r.ok)throw new Error(r.error);sv({u,t:r.token,n:r.name});setTimeout(pullMerge,200);close();refresh();try{render()}catch(x){}toast('স্বাগতম, '+r.name)}catch(e){q('#ux_e').textContent=String(e.message||e)}}}
 async function mine(box,me,close){
   box.innerHTML=`<h2>${esc(me.n)}<span class="bn">@${esc(me.u)}</span></h2><h3>আমার সাম্প্রতিক ফলাফল</h3><div id="ux_l" class="mute">লোড হচ্ছে…</div><div class="row" style="margin-top:12px"><button class="btn sec" id="ux_pw">Password বদলান</button><button class="btn sec" id="ux_lo">লগআউট</button><button class="btn" id="ux_cl">বন্ধ করুন</button></div>`;
   box.querySelector('#ux_pw').onclick=async()=>{const p=prompt('নতুন password (৬+ অক্ষর):');if(!p)return;try{const r=await api({act:'chpw',u:me.u,t:me.t,p});if(!r.ok)throw new Error(r.error);toast('Password বদলেছে')}catch(e){toast(String(e.message||e))}};
-  box.querySelector('#ux_cl').onclick=close;box.querySelector('#ux_lo').onclick=()=>{sv(null);close();refresh();try{render()}catch(x){}};
+  box.querySelector('#ux_cl').onclick=close;box.querySelector('#ux_lo').onclick=async()=>{await pushNow2();['bcs_wrong','bcs_star','bcs_days','bcs_today','bcs_mt','bcs_link'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});sv(null);close();refresh();try{render()}catch(x){}};
   try{const r=await api({act:'mine',u:me.u,t:me.t});if(!r.ok)throw new Error(r.error);
     box.querySelector('#ux_l').innerHTML=r.rows.length?r.rows.reverse().map(x=>`<div class="row sp qi"><span>${esc(String(x.d).slice(0,10))} · ${esc(x.c)}</span><b>${+x.s}/${+x.t}</b></div>`).join(''):'এখনো কোনো ফলাফল জমা নেই। একটা পরীক্ষা দিন!'}
   catch(e){if(/লগইন/.test(e.message)){sv(null);close();refresh();try{render()}catch(x){}}else box.querySelector('#ux_l').textContent=String(e.message||e)}}
@@ -114,5 +114,50 @@ if(typeof vHist==='function'){
     }
   };
 }
-            try{refresh()}catch(e){console.warn('addons.js',e)}
+/* ===== শেখার সহায়ক ফিচার: ভুলের খাতা, ⭐ চিহ্নিত, দৈনিক লক্ষ্য ও streak, বিষয়ের রং-আইকন, ডার্ক মোড, "ভুলগুলো আবার করুন" ===== */
+const GOAL=10,J=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},W=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const KEY=q=>norm(q.cat+'|'+q.q),ds=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+const inSet=(k,key)=>J(k,[]).includes(key),flip=(k,key)=>{let a=J(k,[]);a.includes(key)?a=a.filter(x=>x!==key):a.push(key);W(k,a);touch();return a.includes(key)};
+function bump(key){const d=ds(new Date()),t=J('bcs_today',{d:'',k:[]});if(t.d!==d){t.d=d;t.k=[]}if(!t.k.includes(key)){t.k.push(key);W('bcs_today',t);const m=J('bcs_days',{});m[d]=t.k.length;const o={};Object.keys(m).sort().slice(-60).forEach(k=>o[k]=m[k]);W('bcs_days',o);touch()}}
+function streak(){const m=J('bcs_days',{});const d=new Date();let n=0;if(!m[ds(d)])d.setDate(d.getDate()-1);while(m[ds(d)]){n++;d.setDate(d.getDate()-1)}return n}
+function mark(q,ok){const key=KEY(q);let a=J('bcs_wrong',[]);const h=a.includes(key);if(ok&&h){a=a.filter(x=>x!==key);W('bcs_wrong',a);touch()}else if(!ok&&!h){a.push(key);W('bcs_wrong',a);touch()}}
+{const p0=window.pick;window.pick=function(i){try{const q=S.qs[S.i];bump(KEY(q));if(!S.exam)mark(q,i===q.ans)}catch(e){}return p0.apply(this,arguments)}}
+{const f1=window.finish;window.finish=function(){const r=f1.apply(this,arguments);try{if(S&&S.done&&S.exam)S.qs.forEach((q,i)=>{if(S.pick[i]>=0)mark(q,S.pick[i]===q.ans)})}catch(e){}return r}}
+function custom(list,msg){if(!list.length){toast(msg);return}setupSel={cats:new Set(),mode:'practice',shuf:true,sopt:false,n:'',min:'',neg:'0.25'};tab='exam';startExam(list)}
+const pool=k=>{const a=J(k,[]);return db.questions.filter(q=>a.includes(KEY(q)))};
+window.bcsWrong=()=>custom(pool('bcs_wrong'),'ভুলের খাতা এখন ফাঁকা 🎉');window.bcsStar=()=>custom(pool('bcs_star'),'কোনো ⭐ চিহ্নিত প্রশ্ন নেই');
+{const q0=window.qItem;window.qItem=function(q){const h=q0.apply(this,arguments);return h.replace('<div class="qi">','<div class="qi" data-k="'+esc(KEY(q))+'">')}}
+const IC=[['গণিত','🧮'],['বাংলাদেশ','🇧🇩'],['আন্তর্জাতিক','🌍'],['বাংলা','📖'],['English','🔤'],['ইংরেজি','🔤'],['বিজ্ঞান','🔬'],['ভূগোল','🗺️'],['ICT','💻'],['কম্পিউটার','💻'],['জ্ঞান','💡'],['GK','💡']];
+const star=key=>{const b=document.createElement('button');b.className='star';b.type='button';b.setAttribute('aria-label','চিহ্নিত করুন');b.textContent=inSet('bcs_star',key)?'⭐':'☆';b.onclick=()=>{b.textContent=flip('bcs_star',key)?'⭐':'☆'};return b};
+function deco(){const app=document.getElementById('app');if(!app)return;
+  app.querySelectorAll('.pill:not([data-h])').forEach(p=>{const t=p.textContent;let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;p.dataset.h='1';p.style.setProperty('--ph',h);p.textContent=((IC.find(x=>t.includes(x[0]))||[0,'🏷'])[1])+' '+t});
+  app.querySelectorAll('.qi[data-k]:not([data-s])').forEach(el=>{el.dataset.s='1';const row=el.querySelector('.row.sp');if(row)row.appendChild(star(el.dataset.k))});
+  if(app.classList.contains('run')&&S&&S.qs&&!app.querySelector('.card .star')){const q=S.qs[S.i],row=app.querySelector('.card .row.sp');if(q&&row)row.appendChild(star(KEY(q)))}
+  if(/এখনই শুরু করুন/.test(app.textContent)&&!document.getElementById('bx')){const first=app.querySelector('.card'),t=J('bcs_today',{d:'',k:[]}),c=t.d===ds(new Date())?t.k.length:0;
+    if(first)first.insertAdjacentHTML('afterend',`<div class="card" id="bx"><div class="row sp"><b>🎯 আজকের লক্ষ্য: ${c}/${GOAL}</b><span>🔥 ${streak()} দিন</span></div><div class="meter" style="margin:10px 0 14px"><b style="width:${Math.min(100,Math.round(c/GOAL*100))}%;background:var(--blue)"></b></div><div class="row"><button class="btn sec" onclick="bcsWrong()">📓 ভুলের খাতা (${J('bcs_wrong',[]).length})</button><button class="btn sec" onclick="bcsStar()">⭐ চিহ্নিত (${J('bcs_star',[]).length})</button></div></div>`)}
+  if(S&&S.done&&!document.getElementById('rw')&&/Result/.test(app.textContent)){const bad=S.qs.filter((q,i)=>S.pick[i]!==q.ans),c=app.querySelector('.card');
+    if(bad.length&&c){c.insertAdjacentHTML('beforeend',`<div class="row" style="margin-top:14px"><button class="btn" id="rw">📓 ভুলগুলো আবার করুন (${bad.length})</button></div>`);document.getElementById('rw').onclick=()=>custom(bad,'')}}}
+{const app=document.getElementById('app');let busy=false;if(app)new MutationObserver(()=>{if(busy)return;busy=true;setTimeout(()=>{busy=false;try{deco()}catch(e){console.warn(e)}},30)}).observe(app,{childList:true,subtree:true})}
+function dk(on){document.body.classList.toggle('dark',on);const b=document.getElementById('dk');if(b)b.textContent=on?'☀️ লাইট মোড':'🌙 ডার্ক মোড'}
+{const pf=J('bcs_dark',null),on=pf===null?matchMedia('(prefers-color-scheme: dark)').matches:pf,s=document.querySelector('.side');
+  if(s){const b=document.createElement('button');b.id='dk';b.className='btn sec';b.style.cssText='width:100%;order:5;margin:0 0 14px';b.onclick=()=>{const n=!document.body.classList.contains('dark');W('bcs_dark',n);dk(n)};s.appendChild(b)}dk(on)}
+try{deco()}catch(e){}
+            /* ===== অ্যাকাউন্টের সাথে খাতা/তারকা/streak সংরক্ষণ: লগইন করলে যেকোনো ডিভাইসে ফিরে আসে ===== */
+const loc=()=>({w:J('bcs_wrong',[]),s:J('bcs_star',[]),d:J('bcs_days',{}),t:J('bcs_mt',0)});
+let _pt=null;
+function touch(){W('bcs_mt',Date.now());if(ld()&&USER_API){clearTimeout(_pt);_pt=setTimeout(pushNow2,3000)}}
+async function pushNow2(){const me=ld();if(!me||!USER_API)return;const s=JSON.stringify(loc());if(s.length>45000)return;try{const r=await api({act:'psave',u:me.u,t:me.t,data:s});if(!r.ok&&/লগইন/.test(String(r.error))){sv(null);refresh();toast('আবার লগইন করুন')}}catch(e){}}
+async function pullMerge(){const me=ld();if(!me||!USER_API)return;
+  try{const r=await api({act:'pload',u:me.u,t:me.t});if(!r.ok){if(/লগইন/.test(String(r.error))){sv(null);refresh();try{render()}catch(e){}toast('আবার লগইন করুন')}return}let rem=null;try{rem=r.data?JSON.parse(r.data):null}catch(e){}
+    const l=loc(),first=J('bcs_link','')!==me.u;let changed=false;
+    if(!rem){W('bcs_link',me.u);if(l.w.length||l.s.length||Object.keys(l.d).length){W('bcs_mt',Date.now());await pushNow2()}return}
+    const mergeDays=(a,c)=>{const d={...a};Object.keys(c||{}).forEach(k=>d[k]=Math.max(d[k]||0,c[k]));return d};
+    if(first){W('bcs_wrong',[...new Set([...l.w,...(rem.w||[])])]);W('bcs_star',[...new Set([...l.s,...(rem.s||[])])]);W('bcs_days',mergeDays(l.d,rem.d));W('bcs_mt',Date.now());W('bcs_link',me.u);changed=true;await pushNow2()}
+    else if((rem.t||0)>l.t){W('bcs_wrong',rem.w||[]);W('bcs_star',rem.s||[]);W('bcs_days',mergeDays(l.d,rem.d));W('bcs_mt',rem.t);changed=true}
+    else if(l.t>(rem.t||0))await pushNow2();
+    if(changed&&(!S||!S.live))try{render()}catch(e){}
+  }catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullMerge()});
+setTimeout(pullMerge,1500);
+try{refresh()}catch(e){console.warn('addons.js',e)}
 })();
