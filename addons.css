@@ -12,3 +12,4 @@
 .tile:hover{border-color:var(--blue)}.tile .i{font-size:22px}.tile b{display:block;margin-top:6px}.tile small{color:var(--mute)}.tile.bad{border-color:#f1b5b0}.tile.bad b{color:#b42318}
 
 .lg{border-top:1px solid var(--line);padding:8px 0}.lg>summary{cursor:pointer;list-style:none;line-height:1.6}
+
