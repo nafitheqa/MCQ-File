@@ -1,5 +1,9 @@
 /* ===== addons.js — ভিজিটর অ্যাকাউন্ট (রেজিস্টার / লগইন / ফলাফল জমা) ===== */
 (function(){'use strict';
+/* Admin-এর username+password-এর সুরক্ষিত রূপ (username আলাদা করে লেখা নেই, তাই কেউ দেখতে পায় না)। admin-hash-maker.html দিয়ে বানিয়ে এই লাইনটা বদলান। সাইট থেকে নতুন Admin বানানো যায় না। */
+/* Admin-এর সুরক্ষিত কোড এখন আলাদা ফাইল admin-config.js-এ থাকে। addons.js যতবারই বদলান, লগইনে হাত পড়ে না। */
+const ADMIN=new Proxy({},{get:(_,k)=>(window.ADMIN_CFG||{})[k]});
+{const sc=document.createElement('script');sc.src='admin-config.js';document.head.appendChild(sc)}
 const USER_API='https://script.google.com/macros/s/AKfycbwqVrsFQgtYz3R3QTBtLKxM75YAygMtQxJWpnkAvFg-wCklc2ECewbF7d4hXLUtT64Y/exec';   /* ← এখানে Apps Script Web app URL (…/exec) বসান */
 const K='bcs_user';
 const ld=()=>{try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}};
@@ -40,11 +44,18 @@ function admUsers(){const app=document.getElementById('app');if(!app||!USER_API)
     L.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(confirm('@'+b.dataset.d+' অ্যাকাউন্ট মুছবেন?')&&await call({act:'adm_del',u:b.dataset.d},'মুছে গেছে'))load()})}
   d.addEventListener('toggle',()=>{if(d.open)load()})}
 /* ===== Admin: নতুন লগইন যাত্রা + ড্যাশবোর্ড ===== */
-const _in=window.admIn;window.admIn=function(){_in();try{toast('স্বাগতম, '+JSON.parse(localStorage.getItem('qa_adm')).u+' 👋')}catch(e){}};
+const _in=window.admIn;window.admIn=function(){try{localStorage.setItem('bcs_admdev','1')}catch(e){}_in();try{toast('স্বাগতম 👋')}catch(e){}};
+window.admSet=function(){toast('এই সাইট থেকে নতুন Admin বানানো যায় না')};
+window.admLogin=async function(){try{
+  let f=JSON.parse(localStorage.getItem('qa_adm_f')||'{"n":0,"t":0}');if(Date.now()<f.t){toast('অনেকবার ভুল হয়েছে। '+Math.ceil((f.t-Date.now())/60000)+' মিনিট পরে চেষ্টা করুন');return}
+  const u=document.getElementById('au').value.trim(),p=document.getElementById('ap').value;
+  const ok=!!ADMIN.h&&(await kdf(u+'|'+p,new Uint8Array(ADMIN.s.match(/../g).map(x=>parseInt(x,16)))))===ADMIN.h;
+  if(ok){localStorage.removeItem('qa_adm_f');try{sessionStorage.setItem('bcs_admname',u)}catch(e){}admIn()}else{f.n++;f.t=f.n>=3?Date.now()+Math.min(2**(f.n-3),60)*60000:0;localStorage.setItem('qa_adm_f',JSON.stringify(f));toast('Username বা password ভুল')}
+}catch(e){toast('Login করা যায়নি')}};
 window.vAdm=function(){
   if(isAdm){vUp();return}
   let a=null,f={t:0};try{a=localStorage.getItem('qa_adm');f=JSON.parse(localStorage.getItem('qa_adm_f')||'{"t":0}')}catch(e){}
-  const first=!a;
+  const first=false;if(!ADMIN.h){$('#app').innerHTML='<div class="card gate"><div class="lock">🔐</div><h2 style="margin:0">Admin লগইন চালু নেই</h2><p class="mute">অ্যাডমিন এখনো সেট করা হয়নি।</p></div>';return}
   $('#app').innerHTML=`<div class="card gate"><div class="lock">🔐</div><h2 style="margin:0">${first?'Admin সেটআপ':'Admin লগইন'}</h2><p class="mute" style="margin:4px 0 12px">${first?'একবারের কাজ: নিজের username ও password ঠিক করুন':'শুধু অ্যাডমিনের জন্য'}</p><label>Username</label><input type="text" id="au" autocapitalize="none" autocomplete="username"><label>Password</label><div class="pw"><input type="password" id="ap" autocomplete="${first?'new-password':'current-password'}"><button type="button" id="eye" aria-label="দেখান">👁</button></div>${first?'<div class="meter"><b id="mt"></b></div><small class="mute" id="mtx">৮+ অক্ষর; অক্ষর, সংখ্যা ও চিহ্ন মেশালে শক্ত হয়</small><label>Password আবার দিন</label><input type="password" id="ap2" autocomplete="new-password">':''}<p id="age" style="color:#b42318;min-height:22px;margin:10px 0">${f.t>Date.now()?'⏳ অনেকবার ভুল হয়েছে। '+Math.ceil((f.t-Date.now())/60000)+' মিনিট পরে চেষ্টা করুন':''}</p><button class="btn" style="width:100%" id="ago">${first?'সেটআপ শেষ করে ঢুকুন':'লগইন করুন'}</button></div>`;
   const q=s=>document.querySelector(s),p1=q('#ap'),p2=q('#ap2');
   q('#eye').onclick=()=>{const t=p1.type==='password'?'text':'password';p1.type=t;if(p2)p2.type=t};
@@ -57,7 +68,7 @@ function dash(){const app=document.getElementById('app'),$$=s=>[...app.children]
   const add=[...app.children].find(c=>c.matches('.card')&&/Add a question/.test(c.textContent));
   const ds=[...app.querySelectorAll('details.adbox')];ds.forEach(d=>{const t=d.querySelector('summary').textContent;d.id=/Sheet সংযোগ/.test(t)?'sec-sheet':/আপলোড/.test(t)?'sec-up':'sec-users'});
   if(add){const d=document.createElement('details');d.className='adbox';d.id='sec-add';d.innerHTML='<summary>➕ প্রশ্ন যোগ করুন</summary>';d.appendChild(add);ds[0]?ds[0].before(d):app.appendChild(d)}
-  let u='x';try{u=JSON.parse(localStorage.getItem('qa_adm')).u}catch(e){}
+  let u='Admin';try{u=sessionStorage.getItem('bcs_admname')||'Admin'}catch(e){}
   const T=(i,t,s,x,c)=>`<button class="tile ${c||''}" ${x}><span class="i">${i}</span><b>${t}</b><small>${s}</small></button>`;
   app.insertAdjacentHTML('afterbegin',`<div class="dash-h"><div class="row sp"><div><div style="opacity:.75;font-size:13px">স্বাগতম</div><div style="font-size:22px;font-weight:800">${esc(u)} 👋</div></div><button class="btn sec" onclick="admOut()">Logout</button></div><div class="m"><div><b>${db.questions.length}</b>প্রশ্ন</div><div><b>${Object.keys(cats()).length}</b>বিষয়</div><div><b>৩০ মি</b>অলস থাকলে লগআউট</div></div></div><div class="tiles">${T('⟳','Sheet sync','নতুন প্রশ্ন আনুন','onclick="quickSync()"')}${T('➕','প্রশ্ন যোগ','একটি প্রশ্ন লিখুন','data-o="sec-add"')}${T('📤','আপলোড','CSV / JSON / TXT','data-o="sec-up"')}${document.getElementById('sec-users')?T('👥','ব্যবহারকারী','তালিকা ও password reset','data-o="sec-users"'):''}${T('🔗','Sheet সংযোগ','Apps Script সেটআপ','data-o="sec-sheet"')}${T('🕘','ইতিহাস','কী যোগ/মোছা/বদলানো হলো','data-o="sec-log"')}${T('💾','Backup','CSV নামান','onclick="backup()"')}${T('🗑','সব মুছুন','আগে CSV নামবে','onclick="admClear()"','bad')}</div>`);
   app.appendChild(logBox());
@@ -71,7 +82,7 @@ const LK='bcs_log',rdL=()=>{try{return JSON.parse(localStorage.getItem(LK))||[]}
 const sig=q=>(q.opts||[]).join('|')+'#'+q.ans+'#'+(q.exp||''),snap=()=>{const m=new Map();(db.questions||[]).forEach(q=>m.set(norm(q.cat+'|'+q.q),{c:q.cat,q:q.q,s:sig(q)}));return m};
 let prev=snap(),act=null,actT=0,actD=60000;const setAct=(l,d)=>{act=l;actT=Date.now();actD=d||60000};
 function logDiff(){const cur=snap(),ex=[];let ad=0,de=0,ch=0;
-  try{if(!localStorage.getItem('qa_adm')){prev=cur;return}}catch(e){prev=cur;return}  /* যে ডিভাইসে Admin সেটআপ হয়নি (সাধারণ ভিজিটর), সেখানে কিছু জমে না */
+  try{if(!localStorage.getItem('bcs_admdev')){prev=cur;return}}catch(e){prev=cur;return}  /* যে ডিভাইসে Admin সেটআপ হয়নি (সাধারণ ভিজিটর), সেখানে কিছু জমে না */
   cur.forEach((v,k)=>{const p=prev.get(k);if(!p){ad++;if(ex.length<6)ex.push(['+',v.c,v.q])}else if(p.s!==v.s){ch++;if(ex.length<6)ex.push(['~',v.c,v.q])}});
   prev.forEach((v,k)=>{if(!cur.has(k)){de++;if(ex.length<6)ex.push(['-',v.c,v.q])}});
   if(ad||de||ch){const l=rdL();l.push({t:Date.now(),a:act&&Date.now()-actT<actD?act:'স্বয়ংক্রিয় (sync বা অন্য)',ad,de,ch,n:cur.size,ex:ex.map(x=>[x[0],x[1],String(x[2]).slice(0,60)])});wrL(l)}
@@ -129,7 +140,17 @@ window.bcsWrong=()=>custom(pool('bcs_wrong'),'ভুলের খাতা এ�
 {const q0=window.qItem;window.qItem=function(q){const h=q0.apply(this,arguments);return h.replace('<div class="qi">','<div class="qi" data-k="'+esc(KEY(q))+'">')}}
 const IC=[['গণিত','🧮'],['বাংলাদেশ','🇧🇩'],['আন্তর্জাতিক','🌍'],['বাংলা','📖'],['English','🔤'],['ইংরেজি','🔤'],['বিজ্ঞান','🔬'],['ভূগোল','🗺️'],['ICT','💻'],['কম্পিউটার','💻'],['জ্ঞান','💡'],['GK','💡']];
 const star=key=>{const b=document.createElement('button');b.className='star';b.type='button';b.setAttribute('aria-label','চিহ্নিত করুন');b.textContent=inSet('bcs_star',key)?'⭐':'☆';b.onclick=()=>{b.textContent=flip('bcs_star',key)?'⭐':'☆'};return b};
-function deco(){const app=document.getElementById('app');if(!app)return;
+function premium(app){
+  let f=document.getElementById('fab');if(!f){f=document.createElement('button');f.id='fab';f.type='button';f.setAttribute('aria-label','অনুশীলন শুরু');f.innerHTML='🎯<small>শুরু</small>';f.onclick=()=>quick('practice');document.body.appendChild(f)}
+  if(!isAdm)[...app.querySelectorAll('.card')].filter(c=>/^Google Sheet sync/.test(c.innerText.trim())).forEach(c=>{c.style.display='none'});
+  f.style.visibility=(app.classList.contains('run')||tab==='up'||!db.questions.length)?'hidden':'visible';
+  if(tab==='lib'&&!document.getElementById('cats')&&/এখনই শুরু করুন/.test(app.textContent)){
+    const sel=[...app.querySelectorAll('select')].find(s=>s.options[0]&&/সব/.test(s.options[0].text));
+    if(sel){const bar=document.createElement('div');bar.id='cats';bar.className='cats';
+      const mk=(l,v)=>{const b=document.createElement('button');b.type='button';b.textContent=l;if((libCat||'')===v)b.className='on';b.onclick=()=>{libCat=v;render()};return b};
+      bar.appendChild(mk('🗂 সব',''));Object.keys(cats()).forEach(c=>bar.appendChild(mk(((IC.find(x=>c.includes(x[0]))||[0,'🏷'])[1])+' '+c,c)));
+      const card=sel.closest('.card')||sel.parentElement;card.parentElement.insertBefore(bar,card);sel.style.display='none'}}}
+function deco(){const app=document.getElementById('app');if(!app)return;try{premium(app)}catch(e){console.warn(e)}
   app.querySelectorAll('.pill:not([data-h])').forEach(p=>{const t=p.textContent;let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;p.dataset.h='1';p.style.setProperty('--ph',h);p.textContent=((IC.find(x=>t.includes(x[0]))||[0,'🏷'])[1])+' '+t});
   app.querySelectorAll('.qi[data-k]:not([data-s])').forEach(el=>{el.dataset.s='1';const row=el.querySelector('.row.sp');if(row)row.appendChild(star(el.dataset.k))});
   if(app.classList.contains('run')&&S&&S.qs&&!app.querySelector('.card .star')){const q=S.qs[S.i],row=app.querySelector('.card .row.sp');if(q&&row)row.appendChild(star(KEY(q)))}
@@ -139,7 +160,7 @@ function deco(){const app=document.getElementById('app');if(!app)return;
     if(bad.length&&c){c.insertAdjacentHTML('beforeend',`<div class="row" style="margin-top:14px"><button class="btn" id="rw">📓 ভুলগুলো আবার করুন (${bad.length})</button></div>`);document.getElementById('rw').onclick=()=>custom(bad,'')}}}
 {const app=document.getElementById('app');let busy=false;if(app)new MutationObserver(()=>{if(busy)return;busy=true;setTimeout(()=>{busy=false;try{deco()}catch(e){console.warn(e)}},30)}).observe(app,{childList:true,subtree:true})}
 function dk(on){document.body.classList.toggle('dark',on);const b=document.getElementById('dk');if(b)b.textContent=on?'☀️ লাইট মোড':'🌙 ডার্ক মোড'}
-{const pf=J('bcs_dark',null),on=pf===null?matchMedia('(prefers-color-scheme: dark)').matches:pf,s=document.querySelector('.side');
+{const pf=J('bcs_dark',null),on=pf===null?true:pf,s=document.querySelector('.side');
   if(s){const b=document.createElement('button');b.id='dk';b.className='btn sec';b.style.cssText='width:100%;order:5;margin:0 0 14px';b.onclick=()=>{const n=!document.body.classList.contains('dark');W('bcs_dark',n);dk(n)};s.appendChild(b)}dk(on)}
 try{deco()}catch(e){}
             /* ===== অ্যাকাউন্টের সাথে খাতা/তারকা/streak সংরক্ষণ: লগইন করলে যেকোনো ডিভাইসে ফিরে আসে ===== */
